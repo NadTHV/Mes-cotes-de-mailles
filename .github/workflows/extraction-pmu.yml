@@ -3,13 +3,13 @@ name: Extraction des données PMU
 # 3 relais quotidiens (limite GitHub = 6 h par job) pour couvrir 10h-22h heure de Paris.
 # Les crons sont en UTC : le script gère lui-même la fenêtre 10h-22h Europe/Paris (été comme hiver).
 #
-# LANCEMENT AUTOMATIQUE DÉSACTIVÉ tant que ce dépôt est PRIVÉ (quota de minutes Actions limité).
-# Quand le dépôt sera PUBLIC (minutes illimitées) : décommenter le bloc `schedule` ci-dessous.
+# Lancement automatique ACTIF (dépôt public : minutes Actions illimitées).
+# Pour le désactiver : commenter le bloc `schedule` ci-dessous. Le lancement manuel reste possible.
 on:
-  # schedule:
-  #   - cron: "0 8 * * *"
-  #   - cron: "55 13 * * *"
-  #   - cron: "50 19 * * *"
+  schedule:
+    - cron: "0 8 * * *"
+    - cron: "55 13 * * *"
+    - cron: "50 19 * * *"
   workflow_dispatch:
 
 concurrency:

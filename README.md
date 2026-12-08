@@ -30,8 +30,9 @@ Le dépôt public ne contient donc aucune donnée. Réglages en haut du workflow
 - `DATA_REPO_TOKEN` : jeton GitHub *fine-grained* (Settings › Developer settings › Personal access tokens › Fine-grained tokens),
   limité au **seul** dépôt `pmu-suivi-cotes`, permission **Contents : Read and write**. Il expire : pensez à le renouveler.
 
-Le lancement automatique (`schedule`) est **commenté** dans le workflow : décommentez-le quand le dépôt sera public
-(minutes Actions illimitées). D'ici là, lancez-le à la main (onglet Actions › Run workflow).
+Le lancement automatique (`schedule`) est **actif** : 3 relais par jour (08:00, 13:55 et 19:50 UTC) couvrent 10h–22h
+heure de Paris. Pour le désactiver, commentez le bloc `schedule` du workflow ; le lancement manuel
+(onglet Actions › Run workflow) reste toujours possible.
 
 ## Utilisation en local
 
