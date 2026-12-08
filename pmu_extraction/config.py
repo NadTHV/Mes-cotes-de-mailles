@@ -1,0 +1,86 @@
+"""
+CONFIGURATION CENTRALE - TOUT ce qui est modifiable se trouve ICI.
+
+Ce projet ne fait QUE l'extraction des données PMU : aucune statistique, aucune alerte.
+Il ne contient aucun secret : le dossier de sortie est fourni par la variable d'environnement
+OUTPUT_DIR (ou le fichier `.env`, voir `.env.example`).
+"""
+import os
+from datetime import time
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT_DIR / ".env")
+
+# --------------------------------------------------------------------------
+# Fuseau horaire et plage de surveillance
+# --------------------------------------------------------------------------
+TIMEZONE = "Europe/Paris"
+MONITOR_START = time(10, 0)  # début de l'extraction (heure de Paris)
+MONITOR_END = time(22, 0)  # fin de l'extraction des cotes (heure de Paris)
+OPENING_SNAPSHOT_TIME = time(10, 0)  # relevé de TOUTES les courses du jour à cette heure
+RESULTS_GRACE_MINUTES = 90  # après MONITOR_END, on continue à récupérer les arrivées pendant X min
+
+# --------------------------------------------------------------------------
+# Calendrier des relevés de cotes, par course (minutes avant le départ)
+# Chaque tuple = (minutes_avant_départ_début, minutes_avant_départ_fin, pas_en_minutes)
+#   - 2h avant le départ puis toutes les 4 min jusqu'à 60 min avant
+#   - puis toutes les 2 min jusqu'à 30 min avant
+#   - puis toutes les minutes jusqu'au départ
+# --------------------------------------------------------------------------
+SCHEDULE_PHASES = [
+    (120, 60, 4),
+    (60, 30, 2),
+    (30, 0, 1),
+]
+
+# --------------------------------------------------------------------------
+# Source des données : API publique "turfinfo" du PMU (celle du site pmu.fr/turf)
+# Les hôtes sont essayés dans l'ordre (repli automatique en cas d'échec).
+# --------------------------------------------------------------------------
+PMU_API_BASES = [
+    "https://online.turfinfo.api.pmu.fr/rest/client/7",
+    "https://offline.turfinfo.api.pmu.fr/rest/client/7",
+]
+HTTP_TIMEOUT_SECONDS = 15
+HTTP_RETRIES = 2
+HTTP_MAX_WORKERS = 8  # requêtes parallèles maximum
+USER_AGENT = "Mozilla/5.0 (mes-cotes-de-mailles)"
+
+# --------------------------------------------------------------------------
+# Boucle d'extraction
+# --------------------------------------------------------------------------
+LOOP_INTERVAL_SECONDS = 15  # fréquence de réveil de la boucle principale
+PROGRAMME_REFRESH_MINUTES = 30  # relecture du programme (horaires, nouvelles courses...)
+RESULT_START_DELAY_SECONDS = 60  # 1re interrogation du résultat X s après l'heure de départ
+RESULT_POLL_SECONDS = 120  # puis toutes les X s jusqu'à l'arrivée définitive
+RAPPORTS_MAX_TRIES = 5  # nb de relevés max pour attendre les rapports définitifs avant de clore la course
+
+# --------------------------------------------------------------------------
+# Fichier de sortie : UN SEUL fichier par jour, qui contient toutes les données extraites
+# (courses, chevaux, relevés de cotes, cotes finales, arrivée, rapports).
+#   -> <OUTPUT_DIR>/aaaa_mm_jj_etat.json
+# Même nom et même format que dans le projet privé pmu-suivi-cotes (dossier data/state) :
+# il suffit de pointer OUTPUT_DIR vers ce dossier pour que le projet privé le relise.
+# --------------------------------------------------------------------------
+OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR") or ROOT_DIR / "data" / "extraction")
+OUTPUT_FILE_SUFFIX = "etat"
+
+# --------------------------------------------------------------------------
+# Libellés
+# --------------------------------------------------------------------------
+COUNTRY_FRANCE_CODE = "FRA"
+LABEL_FRANCE = "France"
+LABEL_ABROAD = "Étranger"
+DISCIPLINE_LABELS = {
+    "ATTELE": "Trot attelé",
+    "MONTE": "Trot monté",
+    "PLAT": "Plat",
+    "HAIE": "Obstacle",
+    "STEEPLECHASE": "Obstacle",
+    "CROSS": "Obstacle",
+}
+SEX_LABELS = {"MALES": "Mâle", "FEMELLES": "Femelle", "HONGRES": "Hongre"}
+

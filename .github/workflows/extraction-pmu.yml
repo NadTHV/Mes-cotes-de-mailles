@@ -1,0 +1,77 @@
+name: Extraction des données PMU
+
+# 3 relais quotidiens (limite GitHub = 6 h par job) pour couvrir 10h-22h heure de Paris.
+# Les crons sont en UTC : le script gère lui-même la fenêtre 10h-22h Europe/Paris (été comme hiver).
+#
+# LANCEMENT AUTOMATIQUE DÉSACTIVÉ tant que ce dépôt est PRIVÉ (quota de minutes Actions limité).
+# Quand le dépôt sera PUBLIC (minutes illimitées) : décommenter le bloc `schedule` ci-dessous.
+on:
+  # schedule:
+  #   - cron: "0 8 * * *"
+  #   - cron: "55 13 * * *"
+  #   - cron: "50 19 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: extraction-pmu
+  cancel-in-progress: false
+
+# Ce dépôt n'a besoin d'aucun droit en écriture : les données sont écrites dans le dépôt PRIVÉ ci-dessous.
+permissions:
+  contents: read
+
+env:
+  # Dépôt PRIVÉ qui reçoit le fichier du jour, et dossier (dans ce dépôt) où il est écrit.
+  DATA_REPO: NadTHV/pmu-suivi-cotes
+  DATA_DIR: data/state
+
+jobs:
+  extraction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+
+      # Dépôt privé de données. Le secret DATA_REPO_TOKEN est un jeton GitHub (fine-grained) limité
+      # à ce seul dépôt, avec la permission "Contents : Read and write".
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DATA_REPO }}
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: donnees-privees
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Configurer git (dépôt de données)
+        working-directory: donnees-privees
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Sauvegarde périodique du fichier (toutes les 10 min)
+        working-directory: donnees-privees
+        run: |
+          (while true; do
+            sleep 600
+            git add "$DATA_DIR"
+            git diff --cached --quiet || { git commit -m "Extraction PMU : sauvegarde intermédiaire" -q && { git push -q || { git pull --rebase --autostash -q && git push -q; }; }; }
+          done) &
+
+      - name: Extraction des données PMU
+        run: python -m pmu_extraction run --max-runtime-minutes 350
+        env:
+          OUTPUT_DIR: ${{ github.workspace }}/donnees-privees/${{ env.DATA_DIR }}
+
+      - name: Sauvegarde finale
+        if: always()
+        working-directory: donnees-privees
+        run: |
+          git add "$DATA_DIR"
+          git diff --cached --quiet || git commit -m "Extraction PMU : mise à jour finale" -q
+          git push -q || { git pull --rebase --autostash -q && git push -q; }
+
