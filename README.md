@@ -46,7 +46,7 @@ python -m pmu_extraction run --date 2026-12-08
 ```
 
 Pour écrire dans un clone local du dépôt privé : copiez `.env.example` en `.env` et renseignez
-`OUTPUT_DIR=C:\DevHome\pmu-suivi-cotes\data\state`.
+`OUTPUT_DIR=<chemin-du-clone>/pmu-suivi-cotes/data/state`.
 
 ## Organisation du code (modulaire)
 
