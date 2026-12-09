@@ -1,3 +1,12 @@
+> ## ⚠️ Projet personnel, pas d'intérêt pour vous ⚠️
+>
+> Je passe mon projet en public, juste pour les Actions gratuites, car il n'a aucun intérêt pour le public car trop personnel.
+>
+> ## ⚠️ Personal project, no interest to you ⚠️
+>
+> I'm making my project public just to get the free Actions minutes, since it has no interest to the public — it's way too personal.
+
+
 # Mes-cotes-de-mailles
 
 Extraction des données des courses **PMU** (programme, chevaux, cotes en direct, arrivées, rapports).
