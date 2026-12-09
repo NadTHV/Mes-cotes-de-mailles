@@ -1,2 +1,2 @@
-"""Mes-cotes-de-mailles : extraction des données PMU (cotes, courses, chevaux, arrivées)."""
+"""mes-cotes-de-mailles : extraction des données PMU (cotes, courses, chevaux, arrivées)."""
 

@@ -7,7 +7,7 @@
 > I'm making my project public just to get the free Actions minutes, since it has no interest to the public — it's way too personal.
 
 
-# Mes-cotes-de-mailles
+# mes-cotes-de-mailles
 
 Extraction des données des courses **PMU** (programme, chevaux, cotes en direct, arrivées, rapports).
 Le projet **ne fait que de l'extraction** : aucune statistique, aucune alerte (mail, ntfy, SMS).
