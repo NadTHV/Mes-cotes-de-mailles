@@ -39,9 +39,11 @@ Le dépôt public ne contient donc aucune donnée. Réglages en haut du workflow
 - `DATA_REPO_TOKEN` : jeton GitHub *fine-grained* (Settings › Developer settings › Personal access tokens › Fine-grained tokens),
   limité au **seul** dépôt `pmu-suivi-cotes`, permission **Contents : Read and write**. Il expire : pensez à le renouveler.
 
-Le lancement automatique (`schedule`) est **actif** : 3 relais par jour (08:00, 13:55 et 19:50 UTC) couvrent 10h–22h
-heure de Paris. Pour le désactiver, commentez le bloc `schedule` du workflow ; le lancement manuel
-(onglet Actions › Run workflow) reste toujours possible.
+Le lancement automatique (`schedule`) est **actif** : un déclenchement **toutes les 30 min** (cron `0,30 7-20 * * *`, soit 08h00–21h30 heure de Paris en hiver).
+GitHub retarde ou saute régulièrement des crons ; en multipliant les déclenchements, un cron manqué est rattrapé 30 min plus tard.
+Le groupe `concurrency` ne garde qu'un seul run en attente : pas de doublon, relais quasi continu (limite GitHub = 6 h par job).
+Le script gère lui-même la fenêtre 10h–22h Europe/Paris (hiver comme été) et reprend le fichier du jour s'il existe déjà.
+Pour désactiver, commentez le bloc `schedule` du workflow ; le lancement manuel (onglet Actions › Run workflow) reste toujours possible.
 
 ## Utilisation en local
 
@@ -79,5 +81,5 @@ Pour écrire dans un clone local du dépôt privé : copiez `.env.example` en `.
 ## Limites
 
 - **Cote PMH :** l'API PMU n'en expose pas ; la « cote de référence » PMU est enregistrée à la place.
-- **Précision :** GitHub peut retarder les tâches planifiées de plusieurs minutes. Pour une précision à la minute, lancez `python -m pmu_extraction run` sur une machine allumée en continu.
+- **Précision :** GitHub peut retarder, voire sauter, des tâches planifiées (d'où le cron toutes les 30 min) ; un run lancé en retard perd les relevés manqués. Pour une précision à la minute, lancez `python -m pmu_extraction run` sur une machine allumée en continu.
 
