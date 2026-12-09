@@ -7,9 +7,9 @@ name: Extraction des données PMU
 # Pour le désactiver : commenter le bloc `schedule` ci-dessous. Le lancement manuel reste possible.
 on:
   schedule:
-    - cron: "0 8 * * *"
-    - cron: "55 13 * * *"
-    - cron: "50 19 * * *"
+    # GitHub retarde ou saute souvent des crons : déclenchement toutes les 30 min (UTC 07h-20h).
+    # La file (concurrency) ne garde qu'un run en attente : pas de doublon, relais quasi continu.
+    - cron: "0,30 7-20 * * *"
   workflow_dispatch:
 
 concurrency:
