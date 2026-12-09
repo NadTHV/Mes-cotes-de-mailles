@@ -84,3 +84,13 @@ DISCIPLINE_LABELS = {
 }
 SEX_LABELS = {"MALES": "Mâle", "FEMELLES": "Femelle", "HONGRES": "Hongre"}
 
+# --------------------------------------------------------------------------
+# Qualité / complétude des données. Indicateurs ajoutés au fichier du jour :
+# "qualite" par course, "qualite_jour" pour la journée, "runs" = heures de démarrage des relais.
+# Ils servent à filtrer les statistiques : une course est "COMPLET" si tous les critères sont remplis.
+# --------------------------------------------------------------------------
+QUALITY_MIN_COVERAGE_PCT = 80  # % minimum de relevés pris avant le départ (vs calendrier théorique)
+QUALITY_MIN_FIRST_SNAPSHOT_MINUTES = 120  # le 1er relevé doit avoir lieu au moins X min avant le départ
+QUALITY_MAX_LAG_SECONDS = 90  # un relevé pris plus de X s après son horaire théorique est "en retard"
+QUALITY_REQUIRE_RAPPORTS = True  # exiger les rapports (Simple Gagnant/Placé) pour déclarer une course complète
+QUALITY_MAX_RUNS_KEPT = 50  # nb max de démarrages de relais conservés dans "runs"

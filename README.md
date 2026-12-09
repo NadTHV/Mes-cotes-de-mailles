@@ -60,7 +60,18 @@ python -m pmu_extraction run --date 2026-12-08
 Pour écrire dans un clone local du dépôt privé : copiez `.env.example` en `.env` et renseignez
 `OUTPUT_DIR=<chemin-du-clone>/pmu-suivi-cotes/data/state`.
 
-## Organisation du code (modulaire)
+## Indicateurs de complétude (pour filtrer les statistiques)
+Le fichier du jour contient, en plus des données, des indicateurs qui permettent au projet de statistiques
+d'écarter les courses ou journées dont l'extraction est incomplète (run lancé en retard, cron sauté...).
+Ils sont recalculés à chaque écriture et sont sans effet sur les autres champs (le projet privé les ignore).
+- **`races.<course>.qualite`** : `statut_extraction` (`COMPLET`, `PARTIEL`, `EN_COURS`, `ANNULEE`), `complet` (booléen),
+  `raisons` (ex. `releves_insuffisants`, `premier_releve_trop_tardif`, `arrivee_absente`, `rapports_absents`),
+  `releves_attendus` / `releves_pris`, `couverture_pct`, `premier_releve_min_avant_depart`, `releves_en_retard`,
+  `retard_max_s`, `cotes_finales`, `arrivee`, `rapports`.
+- **`qualite_jour`** : nombre de courses, annulées, complètes, partielles, en cours, `taux_complet_pct` et `jour_complet`.
+- **`runs`** : heure de démarrage de chaque relais GitHub Actions de la journée (repère les trous).
+Les seuils (couverture minimale, 1er relevé, retard toléré, rapports exigés) sont dans `config.py` (variables `QUALITY_*`).
+Dans les statistiques, ne retenez que les courses `complet == true` (ou `couverture_pct` suffisant selon l'analyse).## Organisation du code (modulaire)
 
 | Module | Rôle |
 |---|---|
@@ -69,6 +80,7 @@ Pour écrire dans un clone local du dépôt privé : copiez `.env.example` en `.
 | `pmu_parser.py` | Transformation des réponses JSON en données simples |
 | `schedule.py` | Calcul des horaires de relevé de chaque course |
 | `storage.py` | Lecture/écriture du fichier du jour (permet la reprise après un arrêt) |
+| `quality.py` | Indicateurs de complétude des données (par course et par jour) |
 | `extractor.py` | Boucle d'extraction (relevés, résultats, rapports) |
 | `__main__.py` | Lignes de commande `run` et `once` |
 

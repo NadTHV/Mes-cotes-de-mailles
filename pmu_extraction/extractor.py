@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from . import config as cfg
 from .pmu_client import PmuApiError, PmuClient
 from .pmu_parser import parse_course_details, parse_participants, parse_programme, parse_rapports
+from .quality import day_quality, race_quality
 from .schedule import due_slots, snapshot_slots
 from .storage import DayState
 
@@ -153,8 +154,24 @@ class Extractor:
     def save_if_needed(self, force: bool = False) -> None:
         """Écrit le fichier du jour (le seul fichier produit par le projet)."""
         if self._dirty or force:
+            self.update_quality()
             self.state.save()
             self._dirty = False
+
+    def update_quality(self) -> None:
+        """Ajoute au fichier du jour les indicateurs de complétude (par course et pour la journée)."""
+        for race in self.state.races.values():
+            try:
+                race["qualite"] = race_quality(race, self._race_slots(race))
+            except Exception:  # noqa: BLE001 - un indicateur ne doit jamais empêcher l'écriture des données
+                log.exception("Calcul de qualité impossible")
+        self.state.data["qualite_jour"] = day_quality(self.state.races)
+
+    def _register_run(self) -> None:
+        runs = self.state.data.setdefault("runs", [])
+        runs.append({"debut": self.clock().isoformat()})
+        del runs[: -cfg.QUALITY_MAX_RUNS_KEPT]
+        self._dirty = True
 
     def all_finished(self) -> bool:
         return bool(self.state.races) and all(r["finished"] for r in self.state.races.values())
@@ -162,6 +179,7 @@ class Extractor:
     def run(self, max_runtime_minutes: float | None = None) -> None:
         started = _time.monotonic()
         self.refresh_programme(self.clock(), force=True)
+        self._register_run()
         log.info("Extraction du %s (de %s à %s)", self.day, cfg.MONITOR_START, cfg.MONITOR_END)
         while True:
             now = self.clock()

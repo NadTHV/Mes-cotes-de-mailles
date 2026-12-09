@@ -1,0 +1,94 @@
+"""Indicateurs de complétude des données extraites (par course et pour la journée).
+
+Objectif : permettre au projet de statistiques de filtrer les courses / journées dont l'extraction est
+incomplète (run lancé en retard, cron sauté, relevés manquants, arrivée ou rapports absents).
+Module pur (aucun appel réseau) : il ne fait que lire les données déjà extraites.
+"""
+from datetime import datetime
+
+from . import config as cfg
+
+STATUS_CANCELLED = "ANNULEE"
+STATUS_IN_PROGRESS = "EN_COURS"
+STATUS_COMPLETE = "COMPLET"
+STATUS_PARTIAL = "PARTIEL"
+
+
+def race_quality(race: dict, expected_slots: list[datetime]) -> dict:
+    """Indicateurs de qualité d'une course.
+
+    `expected_slots` : horaires de relevé théoriques de la course (cf. schedule.snapshot_slots).
+    """
+    if "ANNUL" in race.get("statut", ""):
+        return {"statut_extraction": STATUS_CANCELLED, "complet": None}
+
+    depart = datetime.fromisoformat(race["heure_depart"])
+    expected = [s for s in expected_slots if s <= depart]
+    snaps = [s for s in race.get("snapshots", []) if datetime.fromisoformat(s["taken_at"]) <= depart]
+
+    lags = []
+    for snap in snaps:
+        lag = (datetime.fromisoformat(snap["taken_at"]) - datetime.fromisoformat(snap["slot"])).total_seconds()
+        lags.append(max(0.0, lag))
+    late = sum(1 for lag in lags if lag > cfg.QUALITY_MAX_LAG_SECONDS)
+
+    coverage = 100.0 if not expected else min(100.0, 100.0 * len(snaps) / len(expected))
+    first_min = None
+    if snaps:
+        first = min(datetime.fromisoformat(s["taken_at"]) for s in snaps)
+        first_min = round((depart - first).total_seconds() / 60)
+
+    has_final = bool(race.get("final_odds"))
+    has_arrivee = bool(race.get("arrivee"))
+    has_rapports = bool(race.get("rapports"))
+
+    reasons = []
+    if coverage < cfg.QUALITY_MIN_COVERAGE_PCT:
+        reasons.append("releves_insuffisants")
+    if first_min is None or first_min < cfg.QUALITY_MIN_FIRST_SNAPSHOT_MINUTES:
+        reasons.append("premier_releve_trop_tardif")
+    if not has_final:
+        reasons.append("cotes_finales_absentes")
+    if not has_arrivee:
+        reasons.append("arrivee_absente")
+    if cfg.QUALITY_REQUIRE_RAPPORTS and not has_rapports:
+        reasons.append("rapports_absents")
+
+    if not race.get("finished"):
+        status = STATUS_IN_PROGRESS
+    else:
+        status = STATUS_COMPLETE if not reasons else STATUS_PARTIAL
+    return {
+        "statut_extraction": status,
+        "complet": (not reasons) if race.get("finished") else None,
+        "raisons": reasons,
+        "releves_attendus": len(expected),
+        "releves_pris": len(snaps),
+        "couverture_pct": round(coverage, 1),
+        "premier_releve_min_avant_depart": first_min,
+        "releves_en_retard": late,
+        "retard_max_s": round(max(lags)) if lags else None,
+        "cotes_finales": has_final,
+        "arrivee": has_arrivee,
+        "rapports": has_rapports,
+    }
+
+
+def day_quality(races: dict) -> dict:
+    """Synthèse de la journée à partir des indicateurs de chaque course (`race["qualite"]`)."""
+    quals = [r.get("qualite", {}) for r in races.values()]
+    status = [q.get("statut_extraction") for q in quals]
+    active = [s for s in status if s and s != STATUS_CANCELLED]
+    complete = status.count(STATUS_COMPLETE)
+    in_progress = status.count(STATUS_IN_PROGRESS)
+    partial = status.count(STATUS_PARTIAL)
+    return {
+        "courses": len(quals),
+        "annulees": status.count(STATUS_CANCELLED),
+        "completes": complete,
+        "partielles": partial,
+        "en_cours": in_progress,
+        "taux_complet_pct": round(100.0 * complete / len(active), 1) if active else None,
+        "jour_complet": bool(active) and complete == len(active),
+    }
+
