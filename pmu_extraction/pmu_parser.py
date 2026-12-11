@@ -103,6 +103,63 @@ def parse_rapports(raw: list) -> dict:
     return result
 
 
+def parse_rapports_autres(raw: list) -> dict:
+    """Rapports définitifs des autres paris (Couplé, Trio, Tiercé…) : {pari: {combinaison: dividende pour 1 €}}."""
+    skipped = {"SIMPLE_GAGNANT", "SIMPLE_PLACE"}
+    result: dict = {}
+    for bet in raw or []:
+        kind = bet.get("typePari")
+        if not kind or kind in skipped or bet.get("rembourse"):
+            continue
+        for rap in bet.get("rapports", []):
+            combo, value = rap.get("combinaison"), rap.get("dividendePourUnEuro")
+            if combo and value is not None:
+                result.setdefault(kind, {})[str(combo)] = value / 100
+    return result
+
+
+def parse_performances(raw: dict) -> dict:
+    """Historique par cheval : {numéro: [dernières courses avec la ligne du cheval et le vainqueur]}."""
+    result: dict = {}
+    for horse in (raw or {}).get("participants", []):
+        runs = []
+        for cc in horse.get("coursesCourues") or []:
+            lines = cc.get("participants") or []
+            me = next((x for x in lines if x.get("itsHim")), {})
+            winner = next((x for x in lines if (x.get("place") or {}).get("place") == 1), {})
+            place = me.get("place") or {}
+            runs.append({
+                "date": _ms_to_iso(cc["date"]) if cc.get("date") else None,
+                "hippodrome": cc.get("hippodrome"),
+                "discipline": cc.get("discipline"),
+                "distance": cc.get("distance"),
+                "allocation": cc.get("allocation"),
+                "terrain": cc.get("etatTerrain"),
+                "nb_partants": cc.get("nbParticipants"),
+                "temps_premier_ms": cc.get("tempsDuPremier"),
+                "place": place.get("place"),
+                "statut_arrivee": place.get("statusArrivee"),
+                "jockey": me.get("nomJockey"),
+                "poids": me.get("poidsJockey"),
+                "corde": me.get("corde"),
+                "reduction_km_ms": me.get("reductionKilometrique"),
+                "ecart_precedent": (me.get("distanceAvecPrecedent") or {}).get("rawValue"),
+                "oeilleres": me.get("oeillere"),
+                "vainqueur_reduction_km_ms": winner.get("reductionKilometrique"),
+            })
+        result[str(horse.get("numPmu"))] = runs
+    return result
+
+
+def parse_pronostics(raw: dict) -> list:
+    """Pronostic expert : [{numero, rang, cote_probable, commentaire}]."""
+    return [
+        {"numero": s.get("num_partant"), "rang": s.get("rang"), "cote_probable": s.get("cote_prob"),
+         "commentaire": s.get("commentaire")}
+        for s in (raw or {}).get("selection", [])
+    ]
+
+
 def _rapport(node):
     if isinstance(node, dict):
         value = node.get("rapport")
@@ -152,6 +209,13 @@ def parse_participants(raw: list) -> dict:
             "gains_annee_precedente": _euros(gp.get("gainsAnneePrecedente")),
             "pere": p.get("nomPere"),
             "mere": p.get("nomMere"),
+            "pere_mere": p.get("nomPereMere"),
+            "id_cheval": p.get("idCheval"),
+            "eleveur": p.get("eleveur"),
+            "pays_cheval": p.get("pays"),
+            "pays_entrainement": p.get("paysEntrainement"),
+            "jument_pleine": p.get("jumentPleine"),
+            "poids_monte_change": p.get("poidsConditionMonteChange"),
             "avis_entraineur": p.get("avisEntraineur"),
             "driver_change": p.get("driverChange"),
             "inedit": p.get("indicateurInedit"),

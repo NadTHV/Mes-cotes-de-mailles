@@ -11,7 +11,8 @@ from zoneinfo import ZoneInfo
 
 from . import config as cfg
 from .pmu_client import PmuApiError, PmuClient
-from .pmu_parser import parse_course_details, parse_participants, parse_programme, parse_rapports
+from .pmu_parser import (parse_course_details, parse_participants, parse_performances, parse_programme,
+                         parse_pronostics, parse_rapports, parse_rapports_autres)
 from .quality import day_quality, race_quality
 from .schedule import due_slots, snapshot_slots
 from .storage import DayState
@@ -79,14 +80,39 @@ class Extractor:
         race = self.state.races[key]
         course = self.client.course(self.day, race["reunion"], race["course"])
         parts = parse_participants(self.client.participants(self.day, race["reunion"], race["course"]))
-        rapports = None
+        rapports, autres = None, None
         if (course.get("arriveeDefinitive") or str(course.get("statut", "")).startswith("ARRIVEE_DEFINITIVE")) \
                 and not race.get("rapports"):
             try:  # les rapports sont un bonus : leur absence ne doit pas bloquer l'arrivée
-                rapports = parse_rapports(self.client.rapports(self.day, race["reunion"], race["course"]))
+                raw = self.client.rapports(self.day, race["reunion"], race["course"])
+                rapports, autres = parse_rapports(raw), parse_rapports_autres(raw)
             except Exception as exc:  # noqa: BLE001
                 log.warning("Rapports %s indisponibles : %s", key, exc)
-        return course, parts, rapports
+        return course, parts, rapports, autres
+
+    def _fetch_extras(self, key: str) -> dict:
+        """Données collectées une fois par course (historique des chevaux, pronostic expert)."""
+        race = self.state.races[key]
+        extras = {}
+        if "performances" not in race:
+            try:
+                extras["performances"] = parse_performances(
+                    self.client.performances(self.day, race["reunion"], race["course"]))
+            except Exception as exc:  # noqa: BLE001 - donnée bonus
+                log.warning("Historique %s indisponible : %s", key, exc)
+        if not race.get("pronostics") and race.get("pronostics_tries", 0) < cfg.PRONOSTICS_MAX_TRIES:
+            extras["pronostics_tries"] = race.get("pronostics_tries", 0) + 1
+            try:
+                extras["pronostics"] = parse_pronostics(
+                    self.client.pronostics(self.day, race["reunion"], race["course"]))
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Pronostic %s indisponible : %s", key, exc)
+        return extras
+
+    def _apply_extras(self, key: str, extras: dict) -> None:
+        if extras:
+            self.state.races[key].update(extras)
+            self._dirty = True
 
     def _apply_snapshot(self, key: str, slots_due: list, parts: dict, now: datetime) -> None:
         race = self.state.races[key]
@@ -97,12 +123,15 @@ class Extractor:
         race["done_slots"].extend(s.isoformat() for s in slots_due)
         self._dirty = True
 
-    def _apply_result(self, key: str, course: dict, parts: dict, rapports: dict | None, now: datetime) -> None:
+    def _apply_result(self, key: str, course: dict, parts: dict, rapports: dict | None,
+                      autres: dict | None, now: datetime) -> None:
         race = self.state.races[key]
         self._merge_horses(race, parts)
         race.update(parse_course_details(course))
         if rapports:
             race["rapports"] = rapports
+        if autres:
+            race["rapports_autres"] = autres
         race["last_result_poll"] = now.isoformat()
         if race["final_odds"] is None:  # 1re lecture après le départ = cotes finales
             race["final_odds"] = self._odds(parts)
@@ -138,6 +167,12 @@ class Extractor:
         with ThreadPoolExecutor(max_workers=cfg.HTTP_MAX_WORKERS) as pool:
             snap_futures = {k: pool.submit(self._fetch_participants, k) for k in snapshot_tasks}
             res_futures = {k: pool.submit(self._fetch_result, k) for k in result_tasks}
+            extra_futures = {k: pool.submit(self._fetch_extras, k) for k in snapshot_tasks}
+            for key, fut in extra_futures.items():
+                try:
+                    self._apply_extras(key, fut.result())
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("Données complémentaires %s impossibles : %s", key, exc)
             for key, fut in snap_futures.items():
                 try:
                     self._apply_snapshot(key, snapshot_tasks[key], fut.result(), now)

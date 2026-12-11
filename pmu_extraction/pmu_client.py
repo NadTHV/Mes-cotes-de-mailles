@@ -50,6 +50,14 @@ class PmuClient:
         data = self._get(f"/programme/{self._day(day)}/R{reunion}/C{course}/participants")
         return data.get("participants", [])
 
+    def performances(self, day: date, reunion: int, course: int) -> dict:
+        """Dernières courses courues par chaque partant (historique détaillé)."""
+        return self._get(f"/programme/{self._day(day)}/R{reunion}/C{course}/performances-detaillees/pretty")
+
+    def pronostics(self, day: date, reunion: int, course: int) -> dict:
+        """Pronostic expert (sélection classée)."""
+        return self._get(f"/programme/{self._day(day)}/R{reunion}/C{course}/pronostics")
+
     def rapports(self, day: date, reunion: int, course: int) -> list:
         """Rapports définitifs (disponibles après l'arrivée définitive)."""
         data = self._get(f"/programme/{self._day(day)}/R{reunion}/C{course}/rapports-definitifs")

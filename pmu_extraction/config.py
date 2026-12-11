@@ -56,6 +56,7 @@ LOOP_INTERVAL_SECONDS = 15  # fréquence de réveil de la boucle principale
 PROGRAMME_REFRESH_MINUTES = 30  # relecture du programme (horaires, nouvelles courses...)
 RESULT_START_DELAY_SECONDS = 60  # 1re interrogation du résultat X s après l'heure de départ
 RESULT_POLL_SECONDS = 120  # puis toutes les X s jusqu'à l'arrivée définitive
+PRONOSTICS_MAX_TRIES = 6  # nb de tentatives max pour récupérer le pronostic expert d'une course
 RAPPORTS_MAX_TRIES = 5  # nb de relevés max pour attendre les rapports définitifs avant de clore la course
 
 # --------------------------------------------------------------------------
