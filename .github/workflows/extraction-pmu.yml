@@ -9,7 +9,8 @@ on:
   schedule:
     # GitHub retarde ou saute souvent des crons : déclenchement toutes les 30 min (UTC 07h-20h).
     # La file (concurrency) ne garde qu'un run en attente : pas de doublon, relais quasi continu.
-    - cron: "0,30 7-20 * * *"
+    # Minutes creuses (hors :00/:30, très chargées) ; le script sort aussitôt s'il est avant 09h50 Paris.
+    - cron: "7,22,37,52 7-20 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -19,6 +20,7 @@ concurrency:
 # Ce dépôt n'a besoin d'aucun droit en écriture : les données sont écrites dans le dépôt PRIVÉ ci-dessous.
 permissions:
   contents: read
+  actions: write  # pour relancer le workflow à la fin d'un run (relais sans dépendre du cron)
 
 env:
   # Dépôt PRIVÉ qui reçoit le fichier du jour, et dossier (dans ce dépôt) où il est écrit.
@@ -62,7 +64,8 @@ jobs:
             git diff --cached --quiet || { git commit -m "Extraction PMU : sauvegarde intermédiaire" -q && { git push -q || { git pull --rebase --autostash -q && git push -q; }; }; }
           done) &
 
-      - name: Extraction des données PMU
+      - id: extract
+        name: Extraction des données PMU
         run: python -m pmu_extraction run --max-runtime-minutes 350
         env:
           OUTPUT_DIR: ${{ github.workspace }}/donnees-privees/${{ env.DATA_DIR }}
@@ -74,4 +77,15 @@ jobs:
           git add "$DATA_DIR"
           git diff --cached --quiet || git commit -m "Extraction PMU : mise à jour finale" -q
           git push -q || { git pull --rebase --autostash -q && git push -q; }
+
+      # Relais immédiat : si la journée n'est pas terminée, on relance ce workflow (en file grâce à `concurrency`).
+      - name: Relais (relance immédiate si la journée n'est pas finie)
+        if: always() && steps.extract.outcome == 'success'
+        env:
+          OUTPUT_DIR: ${{ github.workspace }}/donnees-privees/${{ env.DATA_DIR }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if python -m pmu_extraction relay-check; then
+            gh workflow run extraction-pmu.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+          fi
 

@@ -176,8 +176,20 @@ class Extractor:
     def all_finished(self) -> bool:
         return bool(self.state.races) and all(r["finished"] for r in self.state.races.values())
 
+    def too_early(self, now: datetime | None = None) -> bool:
+        """Vrai si on est à plus de 10 min avant le début de la fenêtre (inutile de bloquer un job)."""
+        return (now or self.clock()) < self.window_start - timedelta(minutes=10)
+
+    def should_relay(self, now: datetime | None = None) -> bool:
+        """Vrai si une nouvelle exécution doit prendre le relais (journée non terminée)."""
+        now = now or self.clock()
+        return not self.too_early(now) and now < self.results_deadline and not self.all_finished()
+
     def run(self, max_runtime_minutes: float | None = None) -> None:
         started = _time.monotonic()
+        if self.too_early():
+            log.info("Avant %s (Paris) : rien à faire, arrêt immédiat.", cfg.MONITOR_START)
+            return
         self.refresh_programme(self.clock(), force=True)
         self._register_run()
         log.info("Extraction du %s (de %s à %s)", self.day, cfg.MONITOR_START, cfg.MONITOR_END)
@@ -198,4 +210,3 @@ class Extractor:
                 break
             _time.sleep(cfg.LOOP_INTERVAL_SECONDS)
         self.save_if_needed(force=True)
-

@@ -23,15 +23,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     once = sub.add_parser("once", help="un seul cycle (programme, relevés dus, résultats) puis écriture du fichier")
     once.add_argument("--date", type=_parse_day)
+    sub.add_parser("relay-check", help="code retour 0 si une nouvelle exécution doit prendre le relais, 1 sinon")
     return parser
 
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
-    day = args.date or now_paris().date()
+    day = getattr(args, "date", None) or now_paris().date()
     state = DayState.load(day)
     extractor = Extractor(day, PmuClient(), state)
+    if args.command == "relay-check":
+        relay = extractor.should_relay()
+        logging.getLogger(__name__).info("Relais nécessaire : %s", "oui" if relay else "non")
+        return 0 if relay else 1
     if args.command == "once":
         extractor.refresh_programme(now_paris(), force=True)
         extractor.tick()
