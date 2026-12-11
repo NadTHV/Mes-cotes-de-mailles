@@ -69,6 +69,11 @@ RAPPORTS_MAX_TRIES = 5  # nb de relevés max pour attendre les rapports définit
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR") or ROOT_DIR / "data" / "extraction")
 OUTPUT_FILE_SUFFIX = "etat"
 
+# Publication immédiate : quand le relevé « T-5 min » d'une course est écrit, un fichier signal est créé
+# (le workflow le surveille et pousse aussitôt le fichier du jour vers le dépôt de données).
+PUSH_SIGNAL_FILE = Path(os.environ["PUSH_SIGNAL_FILE"]) if os.getenv("PUSH_SIGNAL_FILE") else None
+PUSH_BEFORE_DEPART_MINUTES = 5
+
 # --------------------------------------------------------------------------
 # Libellés
 # --------------------------------------------------------------------------

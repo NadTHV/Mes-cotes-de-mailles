@@ -55,13 +55,23 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Sauvegarde périodique du fichier (toutes les 10 min)
+      # Publication : toutes les 10 min ET immédiatement quand le relevé « T-5 min » d'une course est écrit
+      # (l'extracteur crée alors le fichier signal ; ainsi pmu-suivi-cotes dispose de données fraîches avant le départ).
+      - name: Publication du fichier (signal T-5 min + sauvegarde toutes les 10 min)
         working-directory: donnees-privees
         run: |
-          (while true; do
-            sleep 600
-            git add "$DATA_DIR"
-            git diff --cached --quiet || { git commit -m "Extraction PMU : sauvegarde intermédiaire" -q && { git push -q || { git pull --rebase --autostash -q && git push -q; }; }; }
+          echo "PUSH_SIGNAL_FILE=$RUNNER_TEMP/push_now" >> "$GITHUB_ENV"
+          SIGNAL="$RUNNER_TEMP/push_now"
+          (last=$(date +%s)
+          while true; do
+            sleep 5
+            now=$(date +%s)
+            if [ -f "$SIGNAL" ] || [ $((now - last)) -ge 600 ]; then
+              rm -f "$SIGNAL"
+              last=$now
+              git add "$DATA_DIR"
+              git diff --cached --quiet || { git commit -m "Extraction PMU : sauvegarde intermédiaire" -q && { git push -q || { git pull --rebase --autostash -q && git push -q; }; }; }
+            fi
           done) &
 
       - id: extract

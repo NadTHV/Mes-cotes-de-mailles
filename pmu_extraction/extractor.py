@@ -34,8 +34,8 @@ class Extractor:
         self.results_deadline = self.window_end + timedelta(minutes=cfg.RESULTS_GRACE_MINUTES)
         self._last_programme = None
         self._dirty = True
-
-    # ------------------------------------------------------------------ programme
+        self._push_done: set[str] = set()
+        self._push_pending = False
     def refresh_programme(self, now: datetime, force: bool = False) -> None:
         if not force and self._last_programme and now - self._last_programme < timedelta(
             minutes=cfg.PROGRAMME_REFRESH_MINUTES
@@ -121,6 +121,10 @@ class Extractor:
             {"slot": slots_due[-1].isoformat(), "taken_at": now.isoformat(), "odds": self._odds(parts)}
         )
         race["done_slots"].extend(s.isoformat() for s in slots_due)
+        depart = datetime.fromisoformat(race["heure_depart"])
+        if key not in self._push_done and slots_due[-1] >= depart - timedelta(minutes=cfg.PUSH_BEFORE_DEPART_MINUTES):
+            self._push_done.add(key)  # relevé « T-5 » (ou le premier après si le T-5 a été manqué)
+            self._push_pending = True
         self._dirty = True
 
     def _apply_result(self, key: str, course: dict, parts: dict, rapports: dict | None,
@@ -192,6 +196,18 @@ class Extractor:
             self.update_quality()
             self.state.save()
             self._dirty = False
+            if self._push_pending:
+                self._push_pending = False
+                self._signal_push()
+
+    def _signal_push(self) -> None:
+        """Demande la publication immédiate du fichier du jour (fichier signal surveillé par le workflow)."""
+        if cfg.PUSH_SIGNAL_FILE:
+            try:
+                cfg.PUSH_SIGNAL_FILE.parent.mkdir(parents=True, exist_ok=True)
+                cfg.PUSH_SIGNAL_FILE.touch()
+            except OSError as exc:
+                log.warning("Signal de publication impossible : %s", exc)
 
     def update_quality(self) -> None:
         """Ajoute au fichier du jour les indicateurs de complétude (par course et pour la journée)."""
