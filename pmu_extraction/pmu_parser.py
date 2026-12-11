@@ -60,6 +60,10 @@ def parse_programme(programme: dict) -> dict:
                 "categorie": course.get("categorieParticularite"),
                 "nb_partants_declares": course.get("nombreDeclaresPartants"),
                 "conditions": course.get("conditions"),
+                "condition_age": course.get("conditionAge"),
+                "allocations": [course.get(f"montantOffert{n}") for n in ("1er", "2eme", "3eme", "4eme", "5eme")],
+                "course_dedoublee": course.get("numCourseDedoublee"),
+                "statut_reunion": reunion.get("statut"),
                 "nature_reunion": reunion.get("nature"),
                 "meteo_temperature": meteo.get("temperature"),
                 "meteo_nebulosite": meteo.get("nebulositeLibelleCourt"),
@@ -85,6 +89,11 @@ def parse_course_details(course: dict) -> dict:
     ]
     if course.get("dureeCourse") is not None:
         details["duree_course_ms"] = course["dureeCourse"]
+    if course.get("ordreArrivee"):  # liste de groupes : une case contient plusieurs numéros en cas d'ex æquo
+        details["ordre_arrivee"] = course["ordreArrivee"]
+    texte = (course.get("commentaireApresCourse") or {}).get("texte")
+    if texte:
+        details["commentaire_apres_course"] = texte
     return details
 
 
@@ -210,6 +219,12 @@ def parse_participants(raw: list) -> dict:
             "pere": p.get("nomPere"),
             "mere": p.get("nomMere"),
             "pere_mere": p.get("nomPereMere"),
+            "incident": p.get("incident"),
+            "commentaire_apres_course": (p.get("commentaireApresCourse") or {}).get("texte"),
+            "ecart_precedent": (p.get("distanceChevalPrecedent") or {}).get("libelleCourt"),
+            "poids_condition_monte": p.get("poidsConditionMonte"),
+            "engagement": p.get("engagement"),
+            "gains_place": _euros(gp.get("gainsPlace")),
             "id_cheval": p.get("idCheval"),
             "eleveur": p.get("eleveur"),
             "pays_cheval": p.get("pays"),
